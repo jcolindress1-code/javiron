@@ -53,6 +53,7 @@ nav button[aria-current=page]{color:var(--acc);box-shadow:inset 0 3px var(--acc)
 .meta{color:var(--mute);font-size:14px;margin:4px 0 0}
 .exhead{display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:12px;align-items:start}
 .body{width:108px;height:94px;display:block}
+.stage{width:100%;max-width:320px;aspect-ratio:16/15;height:auto;display:block;margin:10px auto 0;background:#f1eee8;border-radius:12px}
 .tip{font-size:15px;margin:8px 0 0;padding-left:10px;border-left:3px solid var(--acc)}
 .tag{display:inline-block;font-size:13px;font-weight:600;color:var(--acc);margin-top:6px}
 .set{display:grid;grid-template-columns:2.2em minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center;margin-top:8px}
@@ -89,6 +90,7 @@ textarea{min-height:90px;padding:10px;resize:vertical}
 <button data-a="view" data-v="rut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Rutina</button>
 </nav>
 <div class="toast" id="toast" role="status"></div>
+<script src="anim.js"></script>
 <script>
 {
 const KEY='gymJavier.v1';
@@ -193,7 +195,7 @@ function vHoy(){if(!draft||draft.dia!==dia||draft.id.slice(0,10)!==hoy())openDra
  if(wd===0||wd===6)h+='<p class="meta">Hoy es fin de semana, toca descansar. Si vas igual, elige qué día vas a hacer.</p>';
  h+=`<p class="meta">${ya?'Ya guardaste este entreno hoy. Puedes corregirlo y guardar otra vez.':'Anota el peso en libras y las repeticiones de cada serie.'}</p>`;
  draft.ex.forEach((e,i)=>{const last=lastTxt(e.n);const ms=muscles(e.n);const tip=TIPS[norm(e.n)];
-  h+=`<div class="card"><div class="exhead"><div><h3>${esc(e.n)}</h3><p class="meta">Meta: ${esc(e.t)}</p>${ms.length?`<span class="tag">Trabaja: ${ms.map(m=>MNOM[m]).join(', ')}</span>`:''}</div>${bodySvg(ms)}</div>${tip?`<p class="tip">${esc(tip)}</p>`:''}${last?`<p class="meta">Última vez: ${esc(last)}</p>`:''}`;
+  h+=`<div class="card"><div class="exhead"><div><h3>${esc(e.n)}</h3><p class="meta">Meta: ${esc(e.t)}</p>${ms.length?`<span class="tag">Trabaja: ${ms.map(m=>MNOM[m]).join(', ')}</span>`:''}</div>${bodySvg(ms)}</div>${(()=>{const ak=window.AN&&AN.key(e.n);return ak?`<svg class="stage" viewBox="25 0 160 150" data-ak="${ak}" role="img" aria-label="Animación de ${esc(e.n)}">${AN.frame(ak,0)}</svg>`:''})()}${tip?`<p class="tip">${esc(tip)}</p>`:''}${last?`<p class="meta">Última vez: ${esc(last)}</p>`:''}`;
   e.sets.forEach((s,j)=>{h+=`<div class="set"><label for="w-${i}-${j}">S${j+1}</label><input id="w-${i}-${j}" inputmode="decimal" placeholder="lb" aria-label="Peso serie ${j+1}" data-i="${i}" data-j="${j}" data-k="0" value="${esc(s[0])}"><input id="r-${i}-${j}" inputmode="numeric" placeholder="reps" aria-label="Repeticiones serie ${j+1}" data-i="${i}" data-j="${j}" data-k="1" value="${esc(s[1])}"><button class="x" data-a="delset" data-i="${i}" data-j="${j}" aria-label="Quitar serie">✕</button></div>`});
   h+=`<div class="row"><button data-a="addset" data-i="${i}">+ Serie</button>${last?`<button data-a="copy" data-i="${i}">Copiar la última vez</button>`:''}</div></div>`});
  if(!draft.ex.length)h+='<p class="meta">Este día no tiene ejercicios. Agrégalos en Rutina.</p>';
@@ -263,8 +265,13 @@ function chart(svg,pts){if(!svg)return;const draw=()=>{const W=svg.clientWidth||
  svg.innerHTML=g+`<path d="${d}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`+pts.map((q,i)=>`<circle cx="${X(i)}" cy="${Y(q.y)}" r="4" fill="var(--acc)"/>`).join('')};
  draw();const ro=new ResizeObserver(draw);ro.observe(svg)}
 
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;const vis=new Set();
+const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(x=>x.isIntersecting?vis.add(x.target):vis.delete(x.target))):null;
+function hookStages(){vis.clear();if(io)io.disconnect();document.querySelectorAll('svg.stage').forEach(s=>{if(RM||!io)s.innerHTML=AN.frame(s.dataset.ak,1);else io.observe(s)})}
+let lastF=0;function loop(t){if(t-lastF>40){lastF=t;const p=(1-Math.cos(t/2600*2*Math.PI))/2;vis.forEach(s=>{if(s.isConnected)s.innerHTML=AN.frame(s.dataset.ak,p)})}requestAnimationFrame(loop)}
+if(window.AN&&!RM)requestAnimationFrame(loop);
 function render(){renderHeader();app.innerHTML=view==='hoy'?vHoy():view==='com'?vCom():view==='prog'?vProg():vRut();renderHeader();
- if(view==='prog'){chart($('chPeso'),pesosOrd().map(q=>({x:q.f,y:q.v})));chart($('chEx'),exPts)}}
+ hookStages();if(view==='prog'){chart($('chPeso'),pesosOrd().map(q=>({x:q.f,y:q.v})));chart($('chEx'),exPts)}}
 
 function save(){const r=S.rutina.dias[dia];const sets={};let c=0;
  draft.ex.forEach(e=>{const ok=e.sets.filter(s=>String(s[1]).trim()!=='').map(s=>[num(s[0]),num(s[1])]);if(ok.length){sets[e.n]=ok;c+=ok.length}});
